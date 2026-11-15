@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Express Systems and Parts case study</title>
+<meta name="description" content="Case study: a full-stack marketplace for buying and selling medical equipment. Customer store, admin dashboard and NestJS API.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Palette taken from the product itself: deep clinical navy, monitor-screen aqua. */
+  --paper: #f2f7f8;
+  --card: #ffffff;
+  --ink: #0b2530;
+  --muted: #4b6570;
+  --line: #d2e3e8;
+  --navy: #0a3d4f;
+  --navy-2: #0d4c62;
+  --aqua: #06dcf8;
+  --link: #11708a;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  /* Layout: one 1160px editorial column; navy bands mark the two halves of the product (store / admin). */
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 17px/1.65 var(--body);
+  -webkit-font-smoothing: antialiased;
+}
+img { max-width: 100%; display: block; }
+a { color: var(--link); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--aqua); outline-offset: 3px; border-radius: 6px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; letter-spacing: -0.02em; }
+p { margin: 0; }
+code, .mono { font-family: var(--mono); font-size: 0.86em; }
+
+.wrap { width: min(1160px, 100% - 40px); margin-inline: auto; }
+
+/* Top bar */
+.top {
+  position: sticky; top: 0; z-index: 20;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 60px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; color: var(--ink); }
+.brand .mark { width: 30px; height: 30px; border-radius: 8px; background: var(--navy); display: grid; place-items: center; }
+.top nav { display: flex; gap: 22px; font-size: 15px; }
+.top nav a { color: var(--muted); text-decoration: none; }
+.top nav a:hover { color: var(--ink); }
+@media (max-width: 760px) { .top nav { display: none; } }
+
+/* Hero */
+.hero { padding: 72px 0 0; }
+.kicker { font-family: var(--mono); font-size: 13px; color: var(--link); letter-spacing: 0.04em; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.kicker .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--aqua); box-shadow: 0 0 0 4px color-mix(in srgb, var(--aqua) 25%, transparent); }
+.hero h1 { font-size: clamp(42px, 6.6vw, 84px); line-height: 0.98; font-weight: 800; margin-top: 18px; max-width: 14ch; }
+.hero h1 em { font-style: normal; color: var(--navy-2); background: linear-gradient(transparent 62%, color-mix(in srgb, var(--aqua) 45%, transparent) 62%); }
+.hero .lede { font-size: 20px; color: var(--muted); max-width: 60ch; margin-top: 22px; }
+.meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-top: 36px; }
+.meta div { background: var(--card); padding: 16px 18px; }
+.meta dt { font-family: var(--mono); font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.meta dd { margin: 4px 0 0; font-weight: 600; }
+@media (max-width: 760px) { .meta { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 26px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 999px; font-weight: 600; text-decoration: none; font-size: 15px; }
+.btn.primary { background: var(--navy); color: #fff; }
+.btn.primary:hover { background: var(--navy-2); }
+.btn.ghost { border: 1px solid var(--line); color: var(--ink); background: var(--card); }
+.btn.ghost:hover { border-color: var(--navy); }
+
+/* Browser-framed screenshots */
+.shot { margin: 0; }
+.frame { border-radius: 14px; overflow: hidden; background: var(--card); border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(10,61,79,.06), 0 24px 60px -30px rgba(10,61,79,.45); }
+.frame .bar { display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: #e7f0f2; border-bottom: 1px solid var(--line); }
+.frame .dots { display: flex; gap: 6px; }
+.frame .dots i { width: 10px; height: 10px; border-radius: 50%; background: #c3d6db; }
+.frame .url { flex: 1; font-family: var(--mono); font-size: 12px; color: var(--muted); background: #fff; border-radius: 6px; padding: 3px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.frame button { all: unset; display: block; cursor: zoom-in; width: 100%; }
+.frame img { width: 100%; height: auto; aspect-ratio: 1536 / 735; object-fit: cover; object-position: top; }
+.shot figcaption { margin-top: 12px; font-size: 15px; color: var(--muted); max-width: 64ch; }
+.shot figcaption b { color: var(--ink); font-weight: 600; }
+.hero .shot { margin-top: 48px; }
+
+/* Sections */
+section.block { padding: 96px 0 0; }
+.eyebrow { font-family: var(--mono); font-size: 13px; color: var(--link); letter-spacing: 0.04em; }
+.block h2 { font-size: clamp(30px, 4vw, 46px); line-height: 1.05; font-weight: 700; margin-top: 10px; max-width: 22ch; }
+.block .intro { color: var(--muted); font-size: 18px; max-width: 64ch; margin-top: 16px; }
+
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 40px; }
+.grid-shots { display: grid; grid-template-columns: 1fr 1fr; gap: 40px 28px; margin-top: 40px; }
+.grid-shots .wide { grid-column: 1 / -1; }
+@media (max-width: 860px) { .two, .grid-shots { grid-template-columns: 1fr; } }
+
+.problem { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 36px; }
+.problem article { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; }
+.problem h3 { font-size: 20px; font-weight: 700; }
+.problem p { color: var(--muted); font-size: 15.5px; margin-top: 8px; }
+.problem .tag { font-family: var(--mono); font-size: 12px; color: var(--link); }
+@media (max-width: 860px) { .problem { grid-template-columns: 1fr; } }
+
+/* Architecture */
+.arch { margin-top: 40px; background: var(--navy); color: #e8f6f9; border-radius: 22px; padding: 34px; position: relative; overflow: hidden; }
+.arch::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px); background-size: 36px 36px; pointer-events: none; }
+.arch-row { position: relative; display: grid; grid-template-columns: 1fr auto 1.2fr auto 1fr; align-items: center; gap: 14px; }
+.node { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.16); border-radius: 14px; padding: 16px 18px; }
+.node.api { border-color: var(--aqua); box-shadow: 0 0 0 4px rgba(6,220,248,.12); }
+.node .port { font-family: var(--mono); font-size: 12px; color: var(--aqua); }
+.node h3 { font-size: 19px; color: #fff; margin-top: 4px; }
+.node ul { margin: 10px 0 0; padding: 0; list-style: none; font-size: 14px; color: #b9d7df; display: grid; gap: 3px; }
+.stack-col { display: grid; gap: 12px; }
+.arrow { font-family: var(--mono); color: var(--aqua); font-size: 13px; text-align: center; white-space: nowrap; }
+.arrow span { display: block; font-size: 22px; line-height: 1; }
+.arch-foot { position: relative; margin-top: 22px; font-size: 14px; color: #b9d7df; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+@media (max-width: 960px) {
+  .arch-row { grid-template-columns: 1fr; }
+  .arrow span { transform: rotate(90deg); display: inline-block; }
+}
+
+/* Status pipeline */
+.pipeline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; }
+.pill { font-family: var(--mono); font-size: 13px; padding: 5px 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); }
+.pill.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+.pill.off { color: var(--muted); border-style: dashed; }
+.sep { color: var(--muted); font-family: var(--mono); }
+
+/* Country rules table */
+.rules { margin-top: 26px; overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.rules table { width: 100%; border-collapse: collapse; min-width: 560px; font-size: 15px; }
+.rules th, .rules td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line); }
+.rules th { font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 500; background: #f7fbfc; }
+.rules tr:last-child td { border-bottom: 0; }
+.rules td.mono { font-family: var(--mono); font-size: 13px; }
+
+/* Admin band */
+.band { margin-top: 96px; background: var(--ink); color: #e6f2f5; padding: 88px 0 96px; }
+.band .eyebrow { color: var(--aqua); }
+.band h2 { color: #fff; }
+.band .intro { color: #a9c3cb; }
+.band .shot figcaption { color: #a9c3cb; }
+.band .shot figcaption b { color: #fff; }
+.band .frame { border-color: #1d3d48; }
+.band .frame .bar { background: #12303a; border-color: #1d3d48; }
+.band .frame .url { background: #0b2530; color: #8fb3bd; }
+.band .frame .dots i { background: #2c5260; }
+
+/* Engineering highlights */
+.highlights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 40px; }
+.hl { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; display: grid; gap: 10px; align-content: start; }
+.hl h3 { font-size: 21px; font-weight: 700; }
+.hl p { color: var(--muted); font-size: 15.5px; }
+.hl pre { margin: 6px 0 0; padding: 14px 16px; background: #0b2530; color: #cfeaf1; border-radius: 10px; overflow-x: auto; font: 12.5px/1.6 var(--mono); }
+.hl pre .c { color: #6f98a4; }
+.hl pre .k { color: var(--aqua); }
+@media (max-width: 860px) { .highlights { grid-template-columns: 1fr; } }
+
+/* Stack */
+.chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.chip { padding: 8px 14px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); font-size: 15px; }
+.chip small { font-family: var(--mono); color: var(--muted); font-size: 12px; margin-left: 6px; }
+
+/* Next steps */
+.next { margin-top: 32px; display: grid; gap: 0; border-top: 1px solid var(--line); }
+.next li { list-style: none; display: grid; grid-template-columns: 180px 1fr; gap: 20px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.next b { font-family: var(--display); font-size: 19px; font-weight: 700; }
+.next span { color: var(--muted); }
+.next { padding: 0; margin-bottom: 0; }
+@media (max-width: 700px) { .next li { grid-template-columns: 1fr; gap: 4px; } }
+
+/* Contact */
+.contact { margin: 96px 0 0; background: var(--navy); color: #fff; border-radius: 26px; padding: 48px; display: grid; grid-template-columns: 1.1fr 1fr; gap: 36px; align-items: center; }
+.contact h2 { color: #fff; font-size: clamp(30px, 4vw, 44px); }
+.contact p { color: #b9d7df; margin-top: 12px; max-width: 46ch; }
+.contact ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.contact li { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: baseline; padding: 12px 16px; border-radius: 12px; background: rgba(255,255,255,.07); }
+.contact li span { font-family: var(--mono); font-size: 12px; color: var(--aqua); text-transform: uppercase; letter-spacing: .05em; }
+.contact li a, .contact li em { color: #fff; font-style: normal; word-break: break-word; }
+.contact li em { color: #8fb3bd; }
+@media (max-width: 860px) { .contact { grid-template-columns: 1fr; padding: 30px 22px; } }
+
+footer { padding: 40px 0 56px; color: var(--muted); font-size: 14px; }
+
+/* Lightbox */
+.lightbox { position: fixed; inset: 0; z-index: 50; background: rgba(5,22,28,.88); display: none; align-items: center; justify-content: center; padding: 24px; }
+.lightbox.open { display: flex; }
+.lightbox img { max-height: 100%; width: auto; border-radius: 10px; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+.lightbox button { position: absolute; top: 16px; right: 16px; background: #fff; color: var(--ink); border: 0; border-radius: 999px; padding: 8px 16px; font: 600 14px var(--body); cursor: pointer; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero h1, .hero .lede, .hero .meta, .hero .shot { animation: rise .7s cubic-bezier(.2,.7,.2,1) both; }
+  .hero .lede { animation-delay: .06s; }
+  .hero .meta { animation-delay: .12s; }
+  .hero .shot { animation-delay: .18s; }
+  @keyframes rise { from { opacity: .001; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <span class="mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#06dcf8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      </span>
+      Express Systems and Parts
+    </a>
+    <nav aria-label="Sections">
+      <a href="#context">Context</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#store">Store</a>
+      <a href="#admin">Admin</a>
+      <a href="#engineering">Engineering</a>
+      <a href="#contact">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap">
+      <p class="kicker"><span class="dot" aria-hidden="true"></span>Case study · Full-stack web application</p>
+      <h1>A marketplace for <em>medical equipment</em>, end to end.</h1>
+      <p class="lede">Express Systems and Parts sells new, used and refurbished medical devices worldwide and buys used equipment from hospitals and clinics. I built the customer store, the admin dashboard and the API behind both.</p>
+
+      <dl class="meta">
+        <div><dt>Role</dt><dd>Full-stack developer</dd></div>
+        <div><dt>Apps</dt><dd>Store · Admin · API</dd></div>
+        <div><dt>Frontend</dt><dd>Next.js 16 · React 19</dd></div>
+        <div><dt>Backend</dt><dd>NestJS · Prisma · PostgreSQL</dd></div>
+      </dl>
+
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/mennahh17/Express-Medical-devices">View the code on GitHub</a>
+        <a class="btn ghost" href="#store">See the product</a>
+      </div>
+
+      <figure class="shot">
+        <div class="frame">
+          <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">localhost:3001</span></div>
+          <button type="button" data-full="img/client-home.jpg" aria-label="Open the home page screenshot full size"><img src="img/client-home.jpg" alt="The store's home page: a navy hero reading Better equipment, better care, with three medical monitors and buttons to browse or sell equipment." width="1536" height="735"></button>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="block" id="context">
+    <div class="wrap">
+      <p class="eyebrow">01 · Context</p>
+      <h2>One business, two directions of trade.</h2>
+      <p class="intro">Most e-commerce flows only go one way. This business both sells equipment and buys it, so the product had to handle orders coming in from buyers and offers coming in from sellers, each with its own review step.</p>
+
+      <div class="problem">
+        <article>
+          <p class="tag">Buyers</p>
+          <h3>Hospitals, clinics and technicians</h3>
+          <p>Need to find a specific device, trust its condition, and order it to any country, as a person or as a company with a tax ID.</p>
+        </article>
+        <article>
+          <p class="tag">Sellers</p>
+          <h3>Facilities with idle equipment</h3>
+          <p>Need a simple way to describe a device, upload photos, get a fair offer and see where their request stands.</p>
+        </article>
+        <article>
+          <p class="tag">Staff</p>
+          <h3>A small team running everything</h3>
+          <p>Needs one place to move orders through delivery, review sell requests, manage stock and see revenue.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="architecture">
+    <div class="wrap">
+      <p class="eyebrow">02 · Architecture</p>
+      <h2>Two Next.js apps on one NestJS API.</h2>
+      <p class="intro">A single monorepo with three apps. The store and the admin are separate Next.js apps so customers never download admin code, and both talk to one API that owns every business rule.</p>
+
+      <div class="arch" role="img" aria-label="Architecture: the store app on port 3001 and the admin app on port 3002 both call the NestJS API on port 3000, which uses Prisma to talk to PostgreSQL and stores uploaded images on disk.">
+        <div class="arch-row">
+          <div class="stack-col">
+            <div class="node">
+              <p class="port">client · :3001</p>
+              <h3>Customer store</h3>
+              <ul><li>Catalog, filters, product pages</li><li>Cart and worldwide checkout</li><li>Order tracking, PDF invoices</li><li>Sell-equipment flow</li></ul>
+            </div>
+            <div class="node">
+              <p class="port">admin · :3002</p>
+              <h3>Admin dashboard</h3>
+              <ul><li>Orders and status pipeline</li><li>Sell-request review</li><li>Products, inventory, alerts</li></ul>
+            </div>
+          </div>
+          <div class="arrow"><span>→</span>REST + cookies</div>
+          <div class="node api">
+            <p class="port">api · :3000</p>
+            <h3>NestJS API</h3>
+            <ul><li>better-auth sessions</li><li>Owner-only admin endpoints</li><li>DTO validation with class-validator</li><li>Transactions for stock and orders</li><li>Notifications and image uploads</li></ul>
+          </div>
+          <div class="arrow"><span>→</span>Prisma 7</div>
+          <div class="node">
+            <p class="port">database</p>
+            <h3>PostgreSQL</h3>
+            <ul><li>11 models</li><li>Products, orders, order items</li><li>Stock movements log</li><li>Users, sessions, notifications</li></ul>
+          </div>
+        </div>
+        <div class="arch-foot">
+          <span>Tailwind CSS v4 on both frontends</span><span>lucide-react icons</span><span>Recharts for revenue</span><span>jsPDF for invoices</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="store">
+    <div class="wrap">
+      <p class="eyebrow">03 · The customer store</p>
+      <h2>From browsing to a delivered device.</h2>
+      <p class="intro">The store had to feel trustworthy for expensive, technical purchases: clear condition and stock, honest pricing, and an order you can follow after you pay.</p>
+
+      <div class="grid-shots">
+        <figure class="shot">
+          <div class="frame">
+            <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">localhost:3001/Products</span></div>
+            <button type="button" data-full="img/client-products.jpg" aria-label="Open the catalog screenshot full size"><img src="img/client-products.jpg" alt="Catalog page with search, category and condition filters and product cards showing condition and discount badges." width="1536" height="735" loading="lazy"></button>
+          </div>
+          <figcaption><b>Catalog.</b> Search and filters for category, condition, manufacturer, price and stock, all kept in the URL so a filtered view can be shared.</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="frame">
+            <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">localhost:3001/Products/1</span></div>
+            <button type="button" data-full="img/client-product-details.jpg" aria-label="Open the product page screenshot full size"><img src="img/client-product-details.jpg" alt="Product page for a SonoSite M-Turbo ultrasound with price, saving, stock warning and add to cart." width="1536" height="735" loading="lazy"></button>
+          </div>
+          <figcaption><b>Product page.</b> Gallery with keyboard navigation, live stock (“Only 3 left”), the saving on refurbished units, and quantity capped by what is actually in stock.</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="frame">
+            <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">localhost:3001/Checkout</span></div>
+            <button type="button" data-full="img/client-checkout.jpg" aria-label="Open the checkout screenshot full size"><img src="img/client-checkout.jpg" alt="Checkout with buyer type, contact details, preferred contact method and an order summary." width="1536" height="735" loading="lazy"></button>
+          </div>
+          <figcaption><b>Checkout.</b> Individual or business buyers, international phone numbers, and a summary that says plainly that shipping and duties are quoted before anything is charged.</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="frame">
+            <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">localhost:3001/Checkout</span></div>
+            <button type="button" data-full="img/client-checkout-address.jpg" aria-label="Open the address form screenshot full size"><img src="img/client-checkout-address.jpg" alt="Shipping address form set to United States, showing a State select and a required ZIP code field." width="1536" height="735" loading="lazy"></button>
+          </div>
+          <figcaption><b>Country-aware address.</b> Pick the United States and the form asks for a State and ZIP code; pick the UAE and the postal code disappears.</figcaption>
+        </figure>
+      </div>
+
+      <div class="rules" role="region" aria-label="Address rules by country" tabindex="0">
+        <table>
+          <thead><tr><th>Country</th><th>Region field</th><th>Postal code</th><th>Example</th><th>Payment</th></tr></thead>
+          <tbody>
+            <tr><td>Egypt</td><td>Governorate list (27)</td><td>Optional</td><td class="mono">5 digits</td><td>Cash on delivery</td></tr>
+            <tr><td>United States</td><td>State list</td><td>Required</td><td class="mono">10001 or 10001-1234</td><td>Bank transfer</td></tr>
+            <tr><td>United Kingdom</td><td>County, free text</td><td>Required</td><td class="mono">SW1A 1AA</td><td>Bank transfer</td></tr>
+            <tr><td>United Arab Emirates</td><td>Emirate list</td><td>Not used</td><td class="mono">—</td><td>Bank transfer</td></tr>
+            <tr><td>Canada</td><td>Province list</td><td>Required</td><td class="mono">K1A 0B1</td><td>Bank transfer</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="intro" style="font-size:15px">30 countries are configured this way, plus an “other country” option. The payment rule is enforced on the server too: an order outside Egypt can never be saved as cash on delivery.</p>
+
+      <div class="two">
+        <figure class="shot">
+          <div class="frame">
+            <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">localhost:3001/Orders</span></div>
+            <button type="button" data-full="img/client-orders.jpg" aria-label="Open the orders screenshot full size"><img src="img/client-orders.jpg" alt="My orders page with order counters, tabs and an order tracker from Placed to Delivered." width="1536" height="735" loading="lazy"></button>
+          </div>
+          <figcaption><b>Order tracking.</b> Each order shows where it is in the pipeline, can be cancelled while pending, and downloads a PDF invoice with bill-to and ship-to addresses.</figcaption>
+          <div class="pipeline" aria-label="Order status pipeline">
+            <span class="pill on">pending</span><span class="sep">→</span><span class="pill on">confirmed</span><span class="sep">→</span><span class="pill on">processing</span><span class="sep">→</span><span class="pill on">delivery</span><span class="sep">→</span><span class="pill on">delivered</span>
+            <span class="pill off">rejected</span><span class="pill off">cancelled</span>
+          </div>
+        </figure>
+        <figure class="shot">
+          <div class="frame">
+            <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">localhost:3001/Sell/request</span></div>
+            <button type="button" data-full="img/client-sell-request.jpg" aria-label="Open the sell request screenshot full size"><img src="img/client-sell-request.jpg" alt="Sell request form, step one of four: equipment name, manufacturer, model and condition cards." width="1536" height="735" loading="lazy"></button>
+          </div>
+          <figcaption><b>Selling equipment.</b> A four-step form (equipment, photos, contact, review) with drag-and-drop uploads and a draft that survives closing the tab. Sellers then follow their request on a “My sell requests” page.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="admin">
+    <div class="wrap">
+      <p class="eyebrow">04 · The admin dashboard</p>
+      <h2>Everything the team needs on one screen.</h2>
+      <p class="intro">A deliberately quiet black-and-white interface, so the status colors are the only thing that stands out.</p>
+
+      <div class="grid-shots">
+        <figure class="shot wide">
+          <div class="frame">
+            <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">localhost:3002</span></div>
+            <button type="button" data-full="img/admin-dashboard.jpg" aria-label="Open the dashboard screenshot full size"><img src="img/admin-dashboard.jpg" alt="Admin dashboard with totals for products, orders, pending orders and sell requests, and a revenue chart for the last seven days." width="1536" height="735" loading="lazy"></button>
+          </div>
+          <figcaption><b>Dashboard.</b> What needs attention first, then revenue over 7 days, 30 days or 12 months, excluding cancelled and rejected orders.</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="frame">
+            <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">localhost:3002/Order</span></div>
+            <button type="button" data-full="img/admin-orders.jpg" aria-label="Open the orders list screenshot full size"><img src="img/admin-orders.jpg" alt="Orders table with status counters, search, filters and CSV export." width="1536" height="735" loading="lazy"></button>
+          </div>
+          <figcaption><b>Orders.</b> Counters per status, search across orders, customers and products, and CSV export.</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="frame">
+            <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">localhost:3002/Order/details/66</span></div>
+            <button type="button" data-full="img/admin-order-details.jpg" aria-label="Open the order details screenshot full size"><img src="img/admin-order-details.jpg" alt="Order details with an International United Kingdom badge, a status stepper and an Approve order button." width="1536" height="735" loading="lazy"></button>
+          </div>
+          <figcaption><b>Order details.</b> One button moves the order to its next step. International orders are flagged, and the courier address copies in one click.</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="frame">
+            <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">localhost:3002/Requests</span></div>
+            <button type="button" data-full="img/admin-requests.jpg" aria-label="Open the sell requests screenshot full size"><img src="img/admin-requests.jpg" alt="Grid of sell requests for medical ventilators with seller details and approve or reject buttons." width="1536" height="735" loading="lazy"></button>
+          </div>
+          <figcaption><b>Sell requests.</b> Each request shows the device, asking price, location and seller at a glance.</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="frame">
+            <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">localhost:3002/Requests</span></div>
+            <button type="button" data-full="img/admin-review-modal.jpg" aria-label="Open the review window screenshot full size"><img src="img/admin-review-modal.jpg" alt="Accept this request window with the seller's asking price, an offer field and a message to the seller." width="1536" height="735" loading="lazy"></button>
+          </div>
+          <figcaption><b>Reviewing a request.</b> Accepting records an offer and a message; rejecting requires a reason. The seller sees both on their own page.</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="frame">
+            <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">localhost:3002/Products</span></div>
+            <button type="button" data-full="img/admin-products.jpg" aria-label="Open the products screenshot full size"><img src="img/admin-products.jpg" alt="Products table with stock status pills, visibility filter and row actions." width="1536" height="735" loading="lazy"></button>
+          </div>
+          <figcaption><b>Products.</b> Stock states as pills, visible or hidden items, bulk actions, and filters that match how the team searches.</figcaption>
+        </figure>
+        <figure class="shot">
+          <div class="frame">
+            <div class="bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">localhost:3002/Addproduct</span></div>
+            <button type="button" data-full="img/admin-add-product.jpg" aria-label="Open the add product screenshot full size"><img src="img/admin-add-product.jpg" alt="Add new equipment form, step one of four, with name, category chips and description." width="1536" height="735" loading="lazy"></button>
+          </div>
+          <figcaption><b>Adding equipment.</b> Four steps from general details to technical specs, with live profit margin, SKU generation and a choice to publish now or save hidden.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="engineering" style="padding-top:88px">
+    <div class="wrap">
+      <p class="eyebrow">05 · Engineering decisions</p>
+      <h2>The parts you don't see in a screenshot.</h2>
+
+      <div class="highlights">
+        <article class="hl">
+          <h3>Prices and stock are decided by the server</h3>
+          <p>The client sends product IDs and quantities only. The API reads prices from the database and reserves stock inside one transaction, so two buyers can never take the last unit.</p>
+<pre><span class="c">// inside prisma.$transaction</span>
+<span class="k">const</span> result = <span class="k">await</span> tx.product.updateMany({
+  where: { id, quantity: { gte: qty } },
+  data:  { quantity: { decrement: qty } },
+});
+<span class="k">if</span> (result.count === 0)
+  <span class="k">throw new</span> BadRequestException(<span class="c">'just went out of stock'</span>);</pre>
+        </article>
+        <article class="hl">
+          <h3>Every stock change leaves a trail</h3>
+          <p>Orders, cancellations and manual edits each write a stock-movement record with the previous and new quantity. Cancelling or rejecting an order puts the units back automatically, and low stock raises a notification.</p>
+        </article>
+        <article class="hl">
+          <h3>Public endpoints don't leak internal data</h3>
+          <p>The public catalog omits cost prices, seller contact details and review notes. Admin endpoints check the owner account on the server, and the admin app asks the API before it renders anything, so a signed-in customer can't open the dashboard.</p>
+        </article>
+        <article class="hl">
+          <h3>Sell requests have a real lifecycle</h3>
+          <p>A request moves from pending to accepted or declined, with the offer, message, reviewer and date stored. Accepted equipment stays hidden from the store until staff buy it and set a selling price, so nothing is listed by accident.</p>
+        </article>
+        <article class="hl">
+          <h3>Validation at both ends</h3>
+          <p>Forms validate per field and focus the first error. The API repeats the rules with class-validator DTOs and strips unknown fields on checkout, so a modified request can't set its own price or payment method.</p>
+        </article>
+        <article class="hl">
+          <h3>Small things that make it feel finished</h3>
+          <p>Optimistic updates with rollback, loading skeletons, drafts saved on the device, sign-in that returns you to where you were, keyboard support in galleries and dialogs, and reduced-motion support.</p>
+        </article>
+      </div>
+
+      <p class="eyebrow" style="margin-top:72px">Stack</p>
+      <div class="chips">
+        <span class="chip">Next.js 16<small>App Router</small></span>
+        <span class="chip">React 19</span>
+        <span class="chip">TypeScript</span>
+        <span class="chip">Tailwind CSS v4</span>
+        <span class="chip">NestJS</span>
+        <span class="chip">Prisma 7</span>
+        <span class="chip">PostgreSQL</span>
+        <span class="chip">better-auth<small>sessions</small></span>
+        <span class="chip">class-validator</span>
+        <span class="chip">Multer<small>uploads</small></span>
+        <span class="chip">Recharts</span>
+        <span class="chip">jsPDF</span>
+        <span class="chip">Git monorepo</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="next">
+    <div class="wrap">
+      <p class="eyebrow">06 · What's next</p>
+      <h2>Planned before launch.</h2>
+      <ul class="next">
+        <li><b>Card payments</b><span>Online payment for international orders, replacing bank transfer as the default outside Egypt.</span></li>
+        <li><b>Currencies</b><span>Show prices in USD or the buyer's currency instead of EGP only.</span></li>
+        <li><b>Email updates</b><span>Order confirmations and sell-request decisions by email, plus password reset.</span></li>
+        <li><b>Deployment</b><span>Store and admin on Vercel, API and PostgreSQL on Railway, images on Cloudinary.</span></li>
+        <li><b>Tests</b><span>End-to-end tests for checkout and the sell-request flow, and unit tests for order and stock rules.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <section class="contact" id="contact">
+      <div>
+        <h2>Let's talk.</h2>
+        <p>I'm looking for a full-stack or frontend role. I'd be happy to walk you through the code or demo the project live.</p>
+      </div>
+      <ul>
+        <li><span>Email</span><em id="contact-email">mennaabdelaal62@gmail.com</em></li>
+        <li><span>LinkedIn</span><em id="contact-linkedin">www.linkedin.com/in/menna-abdelaal-817b202b2</em></li>
+        <li><span>GitHub</span><a id="contact-github" href="https://github.com/mennahh17">github.com/mennahh17</a></li>
+        <li><span>Phone</span><em id="contact-phone">+20 1025449841</em></li>
+        <li><span>CV</span><em id="contact-cv">https://drive.google.com/file/d/1w5qU9PO5gPYe4ruO7URBEf81odndgPv9/view?usp=sharing</em></li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">Screenshots are from the running application with development data.</div>
+</footer>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot">
+  <button type="button" id="lightbox-close">Close</button>
+  <img id="lightbox-img" alt="">
+</div>
+
+<script>
+(function () {
+  var box = document.getElementById("lightbox");
+  var img = document.getElementById("lightbox-img");
+  var closeBtn = document.getElementById("lightbox-close");
+  var last = null;
+  function open(btn) {
+    last = btn;
+    img.src = btn.getAttribute("data-full");
+    img.alt = btn.querySelector("img").alt;
+    box.classList.add("open");
+    closeBtn.focus();
+  }
+  function close() {
+    box.classList.remove("open");
+    img.removeAttribute("src");
+    if (last) last.focus();
+  }
+  document.querySelectorAll("[data-full]").forEach(function (b) {
+    b.addEventListener("click", function () { open(b); });
+  });
+  closeBtn.addEventListener("click", close);
+  box.addEventListener("click", function (e) { if (e.target === box) close(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && box.classList.contains("open")) close(); });
+})();
+</script>
+</body>
+</html>
